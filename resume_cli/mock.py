@@ -253,8 +253,8 @@ def _degree_from_text(line: str) -> str:
 
 
 def _extract_graduation_time(line: str) -> str:
-    match = re.search(r"(?:毕业时间|毕业|Graduation)?[:：\s]*(20\d{2}(?:[./-]\d{1,2})?)", line)
-    return match.group(1) if match else ""
+    dates = re.findall(r"20\d{2}(?:[./-]\d{1,2})?", line)
+    return dates[-1] if dates else ""
 
 
 def _normalize(value: Optional[str]) -> str:

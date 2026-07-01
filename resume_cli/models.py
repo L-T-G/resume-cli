@@ -11,12 +11,12 @@ class Education(BaseModel):
 
 
 class ResumeInfo(BaseModel):
-    name: str = ""
-    phone: str = ""
-    email: str = ""
-    city: str = ""
-    education: List[Education] = Field(default_factory=list)
-    skills: List[str] = Field(default_factory=list)
+    name: str
+    phone: str
+    email: str
+    city: str
+    education: List[Education]
+    skills: List[str]
 
 
 class TokenUsage(BaseModel):
@@ -29,18 +29,18 @@ class TokenUsage(BaseModel):
 
 
 class ScoreDraft(BaseModel):
-    skill_score: int = Field(ge=0, le=100)
-    experience_score: int = Field(ge=0, le=100)
-    education_score: int = Field(ge=0, le=100)
+    skill_score: int = Field(strict=True, ge=0, le=100)
+    experience_score: int = Field(strict=True, ge=0, le=100)
+    education_score: int = Field(strict=True, ge=0, le=100)
     comment: str
     interview_questions: List[str] = Field(default_factory=list)
 
 
 class ScoreResult(BaseModel):
-    overall_score: int = Field(ge=0, le=100)
-    skill_score: int = Field(ge=0, le=100)
-    experience_score: int = Field(ge=0, le=100)
-    education_score: int = Field(ge=0, le=100)
+    overall_score: int = Field(strict=True, ge=0, le=100)
+    skill_score: int = Field(strict=True, ge=0, le=100)
+    experience_score: int = Field(strict=True, ge=0, le=100)
+    education_score: int = Field(strict=True, ge=0, le=100)
     comment: str
     interview_questions: List[str] = Field(default_factory=list)
 

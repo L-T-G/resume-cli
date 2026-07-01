@@ -1,37 +1,33 @@
 # resume-cli
 
-`resume-cli` 是一个 AI 简历解析命令行工具，支持读取 PDF 简历、提取结构化候选人信息，并根据岗位 JD 输出匹配评分。
+## 项目简介
 
-## 功能
+`resume-cli` 是一个面向招聘场景的 AI 命令行工具。它可以读取本地 PDF 简历，提取简历文本，调用大模型生成结构化候选人信息，并根据岗位 JD 输出匹配评分。
 
-- `parse`：读取 PDF 简历并提取文本
-- `extract`：调用大模型提取结构化简历信息
-- `score`：根据简历和 JD 输出匹配评分
-- 支持 `--mock`，无 API Key 时也能演示
-- 支持 `--output` 保存 JSON
-- 支持 `--verbose` 查看进度和 token usage
-- 支持 AI 返回 JSON 修复、字段校验和失败重试
+项目目标不是实现完整招聘系统，而是交付一个小而完整的 AI CLI Demo，重点展示 PDF 文件处理、命令行设计、AI JSON 输出约束、字段校验、错误处理和 mock 演示能力。
 
-## 环境要求
+## 技术选型
 
 - Python 3.9+
-- Windows / macOS / Linux
+- Typer：构建命令行交互
+- pypdf：提取 PDF 文本
+- Anthropic SDK：调用 Anthropic-compatible API
+- Pydantic：定义和校验 AI 返回结构
+- python-dotenv：读取 `.env` 配置
+- pytest：自动化测试
 
-## 安装
+## 已实现功能
 
-在项目根目录执行：
+- `parse`：读取 PDF 简历并输出文本。
+- `extract`：调用 AI 提取结构化候选人信息。
+- `score`：调用 AI 根据 JD 生成匹配评分。
+- `--mock`：无 API Key 或无网络时演示完整流程。
+- `--output`：保存 JSON 输出到文件。
+- `--verbose`：输出进度和 token usage。
+- AI 返回内容支持 JSON 提取、常见包装修复、schema 校验和有限重试。
+- `overall_score` 由程序按 `45% / 40% / 15%` 权重计算。
 
-```bash
-python -m pip install -e .[dev]
-```
-
-安装后可使用：
-
-```bash
-resume-cli --help
-```
-
-## 配置
+## 环境变量配置方式
 
 真实 AI 调用使用 Anthropic-compatible API。复制配置模板：
 
@@ -45,7 +41,7 @@ Windows PowerShell：
 Copy-Item .\.env.example .\.env
 ```
 
-编辑 `.env`，填写 token：
+编辑 `.env`：
 
 ```env
 ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
@@ -53,152 +49,157 @@ ANTHROPIC_AUTH_TOKEN=your_token_here
 ANTHROPIC_MODEL=deepseek-v4-pro[1m]
 ```
 
-如果没有 API Key，可以使用 `--mock` 演示完整流程。
+关键字段：
 
-## 快速演示
+- `ANTHROPIC_BASE_URL`：模型服务地址。
+- `ANTHROPIC_AUTH_TOKEN`：真实 AI 模式必填。
+- `ANTHROPIC_MODEL`：`extract` 和 `score` 使用的模型。
 
-### 1. 解析 PDF 文本
+没有 API Key 时可以使用 `--mock` 演示，不需要配置 `.env`。
 
-```bash
-resume-cli parse ./resume.pdf
-```
+## 安装方式
 
-### 2. 提取结构化简历信息
-
-mock 模式：
+在项目根目录执行：
 
 ```bash
-resume-cli extract ./resume.pdf --mock
+python -m pip install -e .[dev]
 ```
 
-真实模型：
+检查安装结果：
 
 ```bash
-resume-cli extract ./resume.pdf
+resume-cli --help
 ```
 
-保存结果：
-
-```bash
-resume-cli extract ./resume.pdf --output result.json
-```
-
-显示进度和 token：
-
-```bash
-resume-cli extract ./resume.pdf --verbose
-```
-
-输出示例：
-
-```json
-{
-  "name": "李泰格",
-  "phone": "xxxxx",
-  "email": "",
-  "city": "北京",
-  "education": [
-    {
-      "school": "石家庄铁道大学",
-      "major": "计算机科学与技术",
-      "degree": "本科",
-      "graduation_time": "2021.06"
-    }
-  ],
-  "skills": ["React", "Vue3", "Go", "Docker", "K8s"]
-}
-```
-
-### 3. JD 匹配评分
-
-项目提供示例 JD：
-
-```bash
-resume-cli score ./resume.pdf --jd ./examples/jd-fullstack.txt --mock
-```
-
-真实模型：
-
-```bash
-resume-cli score ./resume.pdf --jd ./examples/jd-fullstack.txt --verbose
-```
-
-输出示例：
-
-```json
-{
-  "overall_score": 82,
-  "skill_score": 88,
-  "experience_score": 80,
-  "education_score": 75,
-  "comment": "候选人具备较好的全栈开发基础，技能与岗位要求较匹配，但缺少明确的大模型应用经验。",
-  "interview_questions": [
-    "请介绍一个你主导过的全栈项目。",
-    "你是否有调用大模型 API 的实际经验？"
-  ]
-}
-```
-
-## 评分策略
-
-`score` 的三个子分由大模型根据简历和 JD 判断：
-
-- `skill_score`：技能匹配度
-- `experience_score`：项目和工作经验匹配度
-- `education_score`：教育背景匹配度
-
-`overall_score` 由程序按固定权重计算：
-
-```text
-overall_score = skill_score * 45% + experience_score * 40% + education_score * 15%
-```
-
-该权重是项目默认启发式策略，不代表招聘方官方标准。
-
-## 测试
-
-运行自动化测试：
+运行测试：
 
 ```bash
 python -m pytest
 ```
 
-当前测试覆盖：
+## CLI 命令说明
 
-- PDF 路径校验
-- JD 文件校验
-- JSON 修复
-- mock 输出结构
-- 评分模型和权重计算
-- prompt 构造
+### parse
 
-## 常见问题
-
-### PDF 没有文本
-
-如果输出：
-
-```text
-No text found in PDF. It may be a scanned PDF without OCR text.
-```
-
-说明 PDF 可能是扫描版或图片 PDF。当前版本不支持 OCR。
-
-### AI 连接失败
-
-工具默认忽略系统代理环境变量，避免错误代理影响请求。如果仍失败，请检查：
-
-- `.env` 中 `ANTHROPIC_AUTH_TOKEN` 是否正确
-- `ANTHROPIC_BASE_URL` 是否可访问
-- 当前网络是否能访问模型服务
-
-### 没有 API Key
-
-使用 mock 模式：
+读取 PDF 简历并输出纯文本：
 
 ```bash
-resume-cli extract ./resume.pdf --mock
-resume-cli score ./resume.pdf --jd ./examples/jd-fullstack.txt --mock
+resume-cli parse ./examples/resume.pdf
+```
+
+### extract
+
+提取结构化候选人信息：
+
+```bash
+resume-cli extract ./examples/resume.pdf --mock
+```
+
+真实 AI 模式：
+
+```bash
+resume-cli extract ./examples/resume.pdf
+```
+
+保存结果：
+
+```bash
+resume-cli extract ./examples/resume.pdf --mock --output result.json
+```
+
+显示进度和 token usage：
+
+```bash
+resume-cli extract ./examples/resume.pdf --mock --verbose
+```
+
+### score
+
+根据简历和 JD 输出匹配评分：
+
+```bash
+resume-cli score ./examples/resume.pdf --jd ./examples/jd-fullstack.txt --mock
+```
+
+真实 AI 模式：
+
+```bash
+resume-cli score ./examples/resume.pdf --jd ./examples/jd-fullstack.txt --verbose
+```
+
+## 示例输入和输出
+
+项目内置了两个演示文件：
+
+- `examples/resume.pdf`：示例简历 PDF。
+- `examples/jd-fullstack.txt`：全栈工程师 JD。
+
+### extract 输出示例
+
+```bash
+resume-cli extract ./examples/resume.pdf --mock
+```
+
+```json
+{
+  "name": "Alex Chen",
+  "phone": "138-0000-0000",
+  "email": "alex.chen@example.com",
+  "city": "Beijing",
+  "education": [
+    {
+      "school": "Tsinghua University",
+      "major": "Computer Science Bachelor",
+      "degree": "Bachelor",
+      "graduation_time": "2020.06"
+    }
+  ],
+  "skills": [
+    "Python",
+    "Go",
+    "TypeScript",
+    "React",
+    "Vue",
+    "FastAPI",
+    "MySQL",
+    "Redis",
+    "Docker",
+    "Kubernetes",
+    "Linux",
+    "Git",
+    "LLM",
+    "RAG",
+    "Agent"
+  ]
+}
+```
+
+### score 输出示例
+
+```bash
+resume-cli score ./examples/resume.pdf --jd ./examples/jd-fullstack.txt --mock
+```
+
+```json
+{
+  "overall_score": 84,
+  "skill_score": 91,
+  "experience_score": 75,
+  "education_score": 90,
+  "comment": "Mock 评分：候选人与 JD 匹配的技能包括 Agent, Docker, Git, Go, Kubernetes, Linux, Python, React, Vue。该结果基于简单关键词和经历线索生成，仅用于无 API Key 时演示。",
+  "interview_questions": [
+    "请介绍一个你主导过的全栈项目，包括前端、后端和部署环节。",
+    "请说明你在项目中如何定位和解决一个复杂工程问题。",
+    "你是否独立完成过 Docker 或 Kubernetes 部署？请说明具体过程。",
+    "你是否有调用大模型 API 或构建 Agent 工作流的实际经验？"
+  ]
+}
+```
+
+`score` 的三个子分由 AI 或 mock 逻辑生成，最终综合分由程序计算：
+
+```text
+overall_score = skill_score * 45% + experience_score * 40% + education_score * 15%
 ```
 
 ## 项目结构
@@ -206,10 +207,22 @@ resume-cli score ./resume.pdf --jd ./examples/jd-fullstack.txt --mock
 ```text
 resume_cli/
   cli.py          # CLI 命令入口
+  config.py       # .env 配置读取
   pdf.py          # PDF 文本提取
   jd.py           # JD 文件读取
-  ai.py           # 大模型调用与重试
+  ai.py           # 大模型调用、JSON 校验和重试
   models.py       # Pydantic 数据模型
-  json_utils.py   # JSON 提取与修复
+  json_utils.py   # JSON 提取与常见格式修复
   mock.py         # mock 演示逻辑
+tests/            # 自动化测试
+examples/         # 示例 PDF 和 JD
 ```
+
+## 已知问题或未完成内容
+
+- 不支持 OCR。扫描版或图片 PDF 会提示 `No text found in PDF. It may be a scanned PDF without OCR text.`
+- 不支持批量处理简历。
+- 不提供 Web 页面或数据库存储。
+- 不实现用户登录、权限系统或复杂招聘流程。
+- mock 模式只用于演示，基于简单规则和关键词，不代表真实招聘判断。
+- 真实 AI 调用依赖模型服务、网络和 `ANTHROPIC_AUTH_TOKEN`。

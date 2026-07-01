@@ -17,13 +17,14 @@ def test_mock_extract_resume_info_returns_valid_model() -> None:
 
 def test_mock_extract_resume_info_extracts_education() -> None:
     result = mock_extract_resume_info(
-        "教育经历\n北京大学 本科 计算机科学与技术 2024\n技能：Python React Docker"
+        "教育经历\n北京大学 本科 计算机科学与技术 2020.09 ~ 2024.06\n技能：Python React Docker"
     )
 
     assert result.education
     assert result.education[0].school == "北京大学"
     assert result.education[0].degree == "本科"
     assert "计算机" in result.education[0].major
+    assert result.education[0].graduation_time == "2024.06"
 
 
 def test_mock_score_resume_match_returns_valid_score_result() -> None:
