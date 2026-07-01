@@ -8,16 +8,22 @@ from rich.console import Console
 
 from resume_cli import __version__
 from resume_cli.errors import ResumeCliError
-from resume_cli.ai import extract_resume_info
+from resume_cli.ai import extract_resume_info, score_resume_match
 from resume_cli.config import get_settings
-from resume_cli.mock import mock_extract_resume_info, mock_token_usage
-from resume_cli.models import TokenUsage
+from resume_cli.jd import read_jd_text
+from resume_cli.mock import (
+    mock_extract_resume_info,
+    mock_score_resume_match,
+    mock_token_usage,
+)
+from resume_cli.models import TokenUsage, build_score_result
 from resume_cli.pdf import extract_pdf_text
 
 
 app = typer.Typer(
     help="Parse PDF resumes and evaluate candidate-job matching.",
     no_args_is_help=True,
+    add_completion=False,
 )
 stderr_console = Console(stderr=True)
 
@@ -104,6 +110,71 @@ def extract_command(
             write_output_file(output, json_text)
         typer.echo(json_text)
         log_progress(verbose, "[5/5] Done.")
+    except ResumeCliError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+
+
+@app.command("score")
+def score_command(
+    pdf_path: Path,
+    jd_path: Path = typer.Option(
+        ...,
+        "--jd",
+        help="Path to a UTF-8 job description text file.",
+    ),
+    mock: bool = typer.Option(
+        False,
+        "--mock",
+        help="Use mock AI output without calling the model provider.",
+    ),
+    output: Optional[Path] = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help="Write JSON result to a file.",
+    ),
+    verbose: bool = typer.Option(
+        False,
+        "--verbose",
+        "-v",
+        help="Print progress and token usage to stderr.",
+    ),
+) -> None:
+    """Score resume and JD match as JSON."""
+    try:
+        log_progress(verbose, "[1/6] Reading PDF...")
+        resume_text = extract_pdf_text(pdf_path)
+        log_progress(
+            verbose,
+            f"[2/6] Extracted {len(resume_text)} characters from PDF.",
+        )
+
+        log_progress(verbose, "[3/6] Reading JD...")
+        jd_text = read_jd_text(jd_path)
+        log_progress(verbose, f"[4/6] Extracted {len(jd_text)} characters from JD.")
+
+        if mock:
+            log_progress(verbose, "[5/6] Using mock scoring.")
+            result = mock_score_resume_match(resume_text, jd_text)
+            usage = mock_token_usage()
+        else:
+            model_name = get_settings().anthropic_model
+            log_progress(verbose, f"[5/6] Calling AI model: {model_name}")
+            if verbose:
+                with stderr_console.status("[5/6] Waiting for AI response..."):
+                    ai_result = score_resume_match(resume_text, jd_text)
+            else:
+                ai_result = score_resume_match(resume_text, jd_text)
+            result = build_score_result(ai_result.data)
+            usage = ai_result.usage
+
+        log_progress(verbose, usage_message("[6/6]", usage))
+        json_text = model_to_json(result)
+        if output:
+            write_output_file(output, json_text)
+        typer.echo(json_text)
+        log_progress(verbose, "Done.")
     except ResumeCliError as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

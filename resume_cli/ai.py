@@ -8,7 +8,7 @@ from pydantic import BaseModel, ValidationError
 from resume_cli.config import get_settings
 from resume_cli.errors import AiError, ConfigError, JsonResponseError
 from resume_cli.json_utils import extract_json_object
-from resume_cli.models import ResumeInfo, TokenUsage
+from resume_cli.models import ScoreDraft, ResumeInfo, TokenUsage
 
 
 T = TypeVar("T", bound=BaseModel)
@@ -52,6 +52,54 @@ EXTRACT_USER_PROMPT = """Extract the following JSON object from the resume text:
 
 Resume text:
 __RESUME_TEXT__
+"""
+
+
+SCORE_SYSTEM_PROMPT = """You are a recruiting match evaluation assistant.
+Evaluate a candidate resume against a job description.
+
+Scoring dimensions:
+- skill_score: technical skill match, weight 45%.
+- experience_score: project and work experience match, weight 40%.
+- education_score: education and academic background match, weight 15%.
+
+Scoring scale:
+- 90-100: excellent match.
+- 80-89: strong match.
+- 70-79: moderate match.
+- 60-69: weak match.
+- 0-59: poor match.
+
+Rules:
+- Return valid JSON only.
+- Do not include Markdown code fences.
+- Do not include explanations outside the JSON.
+- Base the judgment only on evidence in the resume and JD.
+- Do not assume missing skills or experience.
+- Missing must-have requirements should significantly reduce the relevant score.
+- Bonus skills may only slightly increase the score.
+- Generate 2-5 interview questions targeting key gaps, uncertain evidence, or important JD requirements.
+"""
+
+
+SCORE_USER_PROMPT = """Return this JSON object:
+
+{
+  "skill_score": 88,
+  "experience_score": 80,
+  "education_score": 75,
+  "comment": "Briefly explain the main matches, gaps, and whether the candidate should continue in the hiring process.",
+  "interview_questions": [
+    "Ask about a key project or responsibility relevant to the JD.",
+    "Ask about a missing or uncertain skill from the resume."
+  ]
+}
+
+Resume text:
+__RESUME_TEXT__
+
+Job description:
+__JD_TEXT__
 """
 
 
@@ -125,8 +173,24 @@ def extract_resume_info(resume_text: str) -> AiResult[ResumeInfo]:
     )
 
 
+def score_resume_match(resume_text: str, jd_text: str) -> AiResult[ScoreDraft]:
+    return call_json_model(
+        system_prompt=SCORE_SYSTEM_PROMPT,
+        user_prompt=build_score_user_prompt(resume_text, jd_text),
+        schema_model=ScoreDraft,
+    )
+
+
 def build_extract_user_prompt(resume_text: str) -> str:
     return EXTRACT_USER_PROMPT.replace("__RESUME_TEXT__", resume_text)
+
+
+def build_score_user_prompt(resume_text: str, jd_text: str) -> str:
+    return (
+        SCORE_USER_PROMPT.replace("__RESUME_TEXT__", resume_text).replace(
+            "__JD_TEXT__", jd_text
+        )
+    )
 
 
 def _message_text(response: object) -> str:

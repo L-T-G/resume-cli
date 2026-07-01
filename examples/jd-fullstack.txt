@@ -1,0 +1,13 @@
+Full Stack Engineer
+
+Responsibilities:
+- Build web applications with React or Vue.
+- Develop backend RESTful APIs with Python, Go, or Node.js.
+- Work with databases, CI/CD pipelines, Docker, and Kubernetes.
+- Integrate AI model APIs or agent workflows when needed.
+
+Requirements:
+- Solid frontend engineering experience.
+- Backend API development experience.
+- Familiarity with deployment, Linux, Git, and automated delivery.
+- Computer science or related education background is preferred.

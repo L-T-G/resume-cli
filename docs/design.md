@@ -182,7 +182,11 @@ resume-cli score ./resume.pdf --jd ./jd.txt --output result.json
   "skill_score": 88,
   "experience_score": 80,
   "education_score": 75,
-  "comment": "候选人具备较好的全栈开发基础，技能与岗位要求较匹配，但缺少明确的大模型应用经验。"
+  "comment": "候选人具备较好的全栈开发基础，技能与岗位要求较匹配，但缺少明确的大模型应用经验。",
+  "interview_questions": [
+    "请介绍一个你主导过的全栈项目。",
+    "你是否有调用大模型 API 的实际经验？"
+  ]
 }
 ```
 
@@ -300,6 +304,7 @@ class ScoreDraft(BaseModel):
     experience_score: int
     education_score: int
     comment: str
+    interview_questions: list[str]
 ```
 
 程序侧计算最终结果：
@@ -335,7 +340,7 @@ class ScoreResult(ScoreDraft):
 
 推荐边界：
 
-- AI 负责：理解 JD、理解简历、判断技能/经验/教育三个维度分数，并生成简要匹配理由。
+- AI 负责：理解 JD、理解简历、判断技能/经验/教育三个维度分数，生成简要匹配理由和面试问题。
 - 程序负责：校验结构、校验分数范围、按固定权重计算 `overall_score`。
 
 ### 7.2 评分维度
@@ -347,6 +352,8 @@ skill_score: 45%
 experience_score: 40%
 education_score: 15%
 ```
+
+该权重是项目默认启发式策略，不代表招聘方官方标准。由于题目未提供权重，本项目按全栈工程师岗位的一般评估重点设定默认值：技能和项目经验优先，教育背景作为辅助因素。后续如果 JD 或招聘方提供明确权重，应优先使用外部配置覆盖默认值。
 
 #### skill_score
 
@@ -404,15 +411,22 @@ education_score: 15%
 - 必须技能缺失应明显影响技能分和综合分。
 - 加分项不能掩盖核心要求缺失。
 
-### 7.5 匹配理由生成
+### 7.5 匹配理由与面试问题生成
 
-`comment` 应简洁说明评分依据，不生成面试问题。
+`comment` 应简洁说明评分依据。`interview_questions` 应围绕关键短板或不确定点生成，用于辅助后续评估。
 
-建议包含：
+`comment` 建议包含：
 
 - 主要匹配点。
 - 主要短板或未体现的信息。
 - 是否建议继续进入后续招聘流程。
+
+`interview_questions` 建议满足：
+
+- 问题数量控制在 2-5 个。
+- 聚焦 JD 的关键要求、候选人的短板或简历中未充分证明的能力。
+- 不输出泛泛的问题。
+- 不假设候选人具备简历未体现的经历。
 
 示例：
 
@@ -461,7 +475,11 @@ education_score: 15%
   "skill_score": 88,
   "experience_score": 80,
   "education_score": 75,
-  "comment": "候选人与岗位的主要匹配点和短板。"
+  "comment": "候选人与岗位的主要匹配点和短板。",
+  "interview_questions": [
+    "请介绍一个你主导过的全栈项目。",
+    "你是否有调用大模型 API 的实际经验？"
+  ]
 }
 ```
 
@@ -574,11 +592,14 @@ resume-cli/
   .gitignore
   docs/
     design.md
+  examples/
+    jd-fullstack.txt
   resume_cli/
     __init__.py
     cli.py
     config.py
     pdf.py
+    jd.py
     ai.py
     models.py
     json_utils.py
@@ -593,6 +614,7 @@ resume-cli/
 - `cli.py`：命令行入口和参数定义。
 - `config.py`：读取 `.env` 配置。
 - `pdf.py`：PDF 文件校验与文本提取。
+- `jd.py`：JD 文件读取与空文件校验。
 - `ai.py`：真实 AI API 调用、重试与 schema 校验。
 - `models.py`：Pydantic 数据模型。
 - `json_utils.py`：JSON 提取与常见格式修复。

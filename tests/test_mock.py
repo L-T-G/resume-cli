@@ -1,5 +1,5 @@
-from resume_cli.mock import mock_extract_resume_info
-from resume_cli.models import ResumeInfo
+from resume_cli.mock import mock_extract_resume_info, mock_score_resume_match
+from resume_cli.models import ResumeInfo, ScoreResult
 
 
 def test_mock_extract_resume_info_returns_valid_model() -> None:
@@ -24,3 +24,15 @@ def test_mock_extract_resume_info_extracts_education() -> None:
     assert result.education[0].school == "北京大学"
     assert result.education[0].degree == "本科"
     assert "计算机" in result.education[0].major
+
+
+def test_mock_score_resume_match_returns_valid_score_result() -> None:
+    result = mock_score_resume_match(
+        "本科 计算机 React Python Docker 项目经历 全栈 接口 部署",
+        "要求 React Python Docker 全栈开发经验",
+    )
+
+    assert isinstance(result, ScoreResult)
+    assert 0 <= result.overall_score <= 100
+    assert result.skill_score > 50
+    assert result.interview_questions

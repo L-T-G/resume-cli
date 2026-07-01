@@ -1,7 +1,7 @@
 import re
 from typing import List, Optional
 
-from resume_cli.models import Education, ResumeInfo, TokenUsage
+from resume_cli.models import Education, ResumeInfo, ScoreDraft, ScoreResult, TokenUsage, build_score_result
 
 
 EMAIL_PATTERN = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -95,6 +95,36 @@ def mock_token_usage() -> TokenUsage:
     return TokenUsage(input_tokens=0, output_tokens=0)
 
 
+def mock_score_resume_match(resume_text: str, jd_text: str) -> ScoreResult:
+    resume_skills = set(_extract_skills(resume_text))
+    jd_skills = set(_extract_skills(jd_text))
+    overlap = resume_skills.intersection(jd_skills)
+
+    if jd_skills:
+        skill_score = min(95, 55 + round(len(overlap) / len(jd_skills) * 40))
+    else:
+        skill_score = 70 if resume_skills else 50
+
+    experience_score = _mock_experience_score(resume_text, jd_text)
+    education_score = _mock_education_score(resume_text, jd_text)
+
+    comment = (
+        f"Mock 评分：候选人与 JD 匹配的技能包括 {', '.join(sorted(overlap)) or '未明显匹配'}。"
+        "该结果基于简单关键词和经历线索生成，仅用于无 API Key 时演示。"
+    )
+    interview_questions = _mock_interview_questions(overlap, jd_text)
+
+    return build_score_result(
+        ScoreDraft(
+            skill_score=skill_score,
+            experience_score=experience_score,
+            education_score=education_score,
+            comment=comment,
+            interview_questions=interview_questions,
+        )
+    )
+
+
 def _extract_name(text: str) -> str:
     labeled_name = _first_labeled_value(text, "name")
     if labeled_name:
@@ -153,6 +183,43 @@ def _extract_skills(text: str) -> List[str]:
         if skill.lower() in lower_text and skill not in found:
             found.append(skill)
     return found
+
+
+def _mock_experience_score(resume_text: str, jd_text: str) -> int:
+    score = 55
+    combined = resume_text + "\n" + jd_text
+    if any(keyword in resume_text for keyword in ["项目经历", "工作经历", "Project", "Experience"]):
+        score += 15
+    if any(keyword in resume_text for keyword in ["全栈", "后端", "前端", "接口", "部署", "运维"]):
+        score += 15
+    if any(keyword in combined for keyword in ["AI", "LLM", "Agent", "大模型"]):
+        score += 5
+    return min(score, 95)
+
+
+def _mock_education_score(resume_text: str, jd_text: str) -> int:
+    score = 60
+    if any(keyword in resume_text for keyword in ["本科", "硕士", "博士", "Bachelor", "Master", "PhD"]):
+        score += 15
+    if any(keyword in resume_text for keyword in ["计算机", "软件", "人工智能", "数据", "Computer", "Engineering"]):
+        score += 15
+    if "硕士" in jd_text and "硕士" not in resume_text and "博士" not in resume_text:
+        score -= 10
+    return max(0, min(score, 95))
+
+
+def _mock_interview_questions(overlap: set, jd_text: str) -> List[str]:
+    questions = [
+        "请介绍一个你主导过的全栈项目，包括前端、后端和部署环节。",
+        "请说明你在项目中如何定位和解决一个复杂工程问题。",
+    ]
+    if "Docker" in jd_text or "Kubernetes" in jd_text or "K8s" in jd_text:
+        questions.append("你是否独立完成过 Docker 或 Kubernetes 部署？请说明具体过程。")
+    if "AI" in jd_text or "LLM" in jd_text or "Agent" in jd_text or "大模型" in jd_text:
+        questions.append("你是否有调用大模型 API 或构建 Agent 工作流的实际经验？")
+    if not overlap:
+        questions.append("JD 中的核心技术要求你有哪些实际项目经验可以证明？")
+    return questions[:5]
 
 
 def _first_labeled_value(text: str, field: str) -> str:
