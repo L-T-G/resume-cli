@@ -486,7 +486,52 @@ resume-cli extract ./resume.pdf --mock
 resume-cli score ./resume.pdf --jd ./jd.txt --mock
 ```
 
-## 10. 错误处理设计
+## 10. 进度与 token usage
+
+`extract` 和 `score` 可支持 `--verbose` 参数，用于输出执行进度和 token 消耗。
+
+示例：
+
+```bash
+resume-cli extract ./resume.pdf --verbose
+```
+
+输出原则：
+
+- 业务 JSON 结果始终输出到 stdout。
+- 进度、模型名、token usage 等诊断信息输出到 stderr。
+- 这样用户可以安全地使用 `>` 将 JSON 重定向到文件，不会混入进度日志。
+
+示例 stderr：
+
+```text
+[1/5] Reading PDF...
+[2/5] Extracted 4216 characters from PDF.
+[3/5] Calling AI model: deepseek-v4-pro[1m]
+[3/5] Waiting for AI response...
+[4/5] Token usage: input=2310, output=420, total=2730
+[5/5] Done.
+```
+
+mock 模式不调用模型，token usage 应显示为 0：
+
+```text
+[3/5] Using mock extraction.
+[4/5] Token usage: input=0, output=0, total=0
+```
+
+token usage 不写入业务 JSON，避免偏离题目要求的输出结构。
+
+真实 AI 调用耗时较长时，`--verbose` 模式可以显示 loading 动画。loading 动画只输出到 stderr，并在模型响应完成后结束，不影响 stdout 的 JSON 结果。
+
+实现建议：
+
+- 定义 `TokenUsage`，包含 `input_tokens`、`output_tokens`、`total_tokens`。
+- 定义泛型结果包装 `AiResult[T]`，包含 `data` 和 `usage`。
+- 真实 AI 调用从 Anthropic-compatible response 的 `usage` 字段读取 token。
+- 如果 provider 未返回 usage，则显示 `unavailable` 或省略 token 信息。
+
+## 11. 错误处理设计
 
 错误信息应清晰、可行动。
 
@@ -517,7 +562,7 @@ AI response schema validation failed: <reason>
 
 默认不打印完整 AI 原始响应，避免泄露简历隐私。后续可以增加 `--debug` 输出调试信息。
 
-## 11. 项目结构建议
+## 12. 项目结构建议
 
 推荐 Python 项目结构：
 
